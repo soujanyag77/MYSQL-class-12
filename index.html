@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MySQL Revision Arena – Class XII CS (083)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Student Gate (Auto-skips if already saved in localStorage) -->
+  <div id="gate">
+    <div class="box">
+      <div style="font-size:58px">🦊</div>
+      <h2>MySQL Revision Arena</h2>
+      <p class="m">Class XII NCERT Computer Science (083) · PYQs + Sample Papers + Live SQL Lab</p>
+      <input type="text" id="gname" placeholder="Your Name (e.g., Aarav)">
+      <input type="text" id="groll" placeholder="Class / Roll No (e.g., XII-A / 14)">
+      <p id="gerr" style="color:var(--bad);margin:4px 0;font-size:13px"></p>
+      <button class="btn ok" id="gst" style="width:100%;font-size:16px">🚀 Launch SQL Mission</button>
+    </div>
+  </div>
+
+  <!-- Header HUD -->
+  <header class="hero">
+    <div class="hero-title">
+      <span style="font-size:32px">🛡️</span>
+      <div>
+        <h1>MySQL Revision Arena · Class XII CS (083)</h1>
+        <small id="student-label">NCERT Concepts • Live SQL Engine • CBSE PYQs &amp; SQPs</small>
+      </div>
+    </div>
+    <div class="hud-pills">
+      <span class="pill-stat">🏆 <span id="lv">SQL Rookie 🐣</span></span>
+      <span class="pill-stat">⭐ <span id="xp">0</span> XP</span>
+      <span class="pill-stat">🔥 x<span id="streak">0</span></span>
+      <button class="icon-btn" id="btn-tables" title="View all CBSE tables">📋 Tables</button>
+      <button class="icon-btn" id="btn-sound" title="Toggle arcade sound effects">🔊 SFX</button>
+      <button class="icon-btn" id="btn-theme" title="Switch light/dark theme">☀️/🌙</button>
+    </div>
+  </header>
+
+  <!-- 7 Colour-Coded Arena Tabs -->
+  <nav class="tabs" id="nav">
+    <button data-t="mem" class="on">🧠 1. Visual Studio</button>
+    <button data-t="blk">🧱 2. Blueprints &amp; Blocks</button>
+    <button data-t="lab">🧩 3. Fill-in Lab</button>
+    <button data-t="wrt">⌨️ 4. Write SQL Arena</button>
+    <button data-t="gue">🔮 5. Output Oracle</button>
+    <button data-t="cbs">🏆 6. CBSE PYQ Vault</button>
+    <button data-t="vault">📓 7. Mistakes &amp; Cheatsheet</button>
+  </nav>
+
+  <!-- Mission Progress & Badges -->
+  <div class="mission-bar">
+    <div class="mission-inner">
+      <div class="prog-wrap">
+        <div class="bar"><i id="pb" style="width:0%"></i></div>
+        <div class="m" id="pt" style="margin-top:3px">🗺️ Mission Progress: 0% · Ready to start!</div>
+      </div>
+      <div class="badges-row" id="badges"></div>
+    </div>
+  </div>
+
+  <!-- Mascot Fox -->
+  <div id="mas">
+    <span id="say">Hi! I'm SQLy 🦊 Let's score 100% in SQL!</span>
+    <span class="fox">🦊</span>
+  </div>
+
+  <!-- Floating Reference Table Drawer -->
+  <div class="drawer" id="tbl-drawer">
+    <div class="drawer-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2 style="margin:0">📚 CBSE Case Study Tables Reference</h2>
+        <button class="btn sm warn" id="close-drawer">✖ Close</button>
+      </div>
+      <p class="m">Tip: Notice <b>Farid</b> in <code>EMP</code> and <b>Shalakha</b> in <code>TEACHER</code> have <code>NULL</code> Salary — that's the #1 CBSE trap!</p>
+      <div class="filter-pills" id="drawer-tabs"></div>
+      <div class="sc" id="drawer-content"></div>
+    </div>
+  </div>
+
+  <main>
+    <!-- Quick Dataset Switcher Strip -->
+    <div class="card card-accent" style="--ac:#6c4ef2">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+        <div>
+          <h3 style="margin:0">📊 Active Reference Tables</h3>
+          <span class="m">Switch dataset to inspect rows &amp; columns while practicing</span>
+        </div>
+        <div class="filter-pills" id="top-ds-pills" style="margin:0"></div>
+      </div>
+      <div class="sc" id="tabs" style="margin-top:10px"></div>
+    </div>
+
+    <!-- TAB 1: VISUAL STUDIO (FLOW ANIMATOR + PICTURIZED CONCEPTS + FLASHCARDS) -->
+    <section id="t-mem" class="tab-sec on">
+      <div class="card card-accent" style="--ac:#e63973">
+        <h2>🎬 Interactive SQL Flow Simulator — Watch Clauses Execute!</h2>
+        <p class="m">
+          <b>Write Order:</b> <code>SELECT ➜ FROM ➜ WHERE ➜ GROUP BY ➜ HAVING ➜ ORDER BY</code>
+          (<b>S</b>mart <b>F</b>rogs <b>W</b>ear <b>G</b>reen <b>H</b>ats <b>O</b>ften 🐸🎩)<br>
+          <b>Execution Order (Click steps below!):</b> MySQL actually runs <code>FROM ➜ WHERE ➜ GROUP BY ➜ HAVING ➜ SELECT ➜ ORDER BY</code>!
+        </p>
+        <div class="filter-pills" id="flow-presets"></div>
+        <div class="q" id="flow-sql"></div>
+        <div class="pipe" id="pipe"></div>
+        <div class="flow-box" id="flow-stage"></div>
+      </div>
+
+      <div class="card card-accent" style="--ac:#f59f00">
+        <h2>🎨 Picturized NCERT Concept Posters</h2>
+        <p class="m">Visual memory anchors for every 1-mark, 2-mark &amp; 4-mark CBSE SQL rule.</p>
+        <div class="grid-2" id="posters"></div>
+      </div>
+
+      <div class="card card-accent" style="--ac:#0ca678">
+        <h2>🃏 Tap-to-Flip Memory Flashcards (20 Essential Rules)</h2>
+        <p class="m">Recall the answer in your head first, then tap to flip &amp; verify!</p>
+        <div class="grid-3" id="rules"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BLUEPRINTS & WORD BLOCK BUILDER -->
+    <section id="t-blk" class="tab-sec">
+      <div class="card card-accent" style="--ac:#0ca678">
+        <h2>🧱 Tap-to-Assemble SQL Block Builder</h2>
+        <p class="m">Memorize exact keyword order without typing typos! Tap colored tiles into the slot bar. +10 XP each.</p>
+      </div>
+      <div id="blocks-container"></div>
+
+      <div class="card card-accent" style="--ac:#7048e8">
+        <h2>🧬 Complete Command Skeleton Vault (All DDL, DML, DQL, Joins)</h2>
+        <p class="m">Pink words are fixed SQL keywords — memorize these 13 skeletons for full marks in board exams!</p>
+        <div class="grid-2" id="skcards"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SKELETON FILL-IN LAB -->
+    <section id="t-lab" class="tab-sec">
+      <div class="card card-accent" style="--ac:#7048e8">
+        <h2>🧩 Skeleton Fill-in Lab — Guided Writing</h2>
+        <p class="m">Pink words are fixed. Fill only the blanks (use <code>'single quotes'</code> for text). +10 XP each.</p>
+      </div>
+      <div id="lab"></div>
+    </section>
+
+    <!-- TAB 4: WRITE SQL ARENA (LIVE ENGINE + SANDBOX) -->
+    <section id="t-wrt" class="tab-sec">
+      <div class="card card-accent" style="--ac:#1c7ed6">
+        <h2>⌨️ Write SQL Arena — Real MySQL Live Grader!</h2>
+        <p class="m">Write complete SQL commands from scratch just like the CBSE Board Exam! Our in-browser SQL engine runs your query live and compares your output table with the CBSE Marking Scheme. +15 to +25 XP each!</p>
+      </div>
+      <div id="write-arena"></div>
+
+      <div class="card card-accent" style="--ac:#0ca678">
+        <h2>🧪 Free SQL Playground (Experiment on Any Table!)</h2>
+        <p class="m">Available tables: <code>EMP</code>, <code>DEPT</code>, <code>ITEM</code>, <code>TEACHER</code>, <code>POST</code>, <code>GARMENT</code>, <code>FABRIC</code>, <code>TRAIN</code>, <code>BOOKING</code>. Try <code>SELECT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>CREATE TABLE</code>, <code>ALTER TABLE</code>, or <code>DESC EMP;</code>!</p>
+        <textarea class="sql-editor" id="sandbox-sql" rows="3" placeholder="e.g., SELECT Dept, COUNT(*), AVG(Salary) FROM EMP GROUP BY Dept;"></textarea>
+        <div style="margin-top:6px">
+          <button class="btn ok" id="sandbox-run">▶ Run SQL</button>
+          <button class="btn g sm" data-sb="SELECT * FROM EMP NATURAL JOIN DEPT;">Demo: Natural Join</button>
+          <button class="btn g sm" data-sb="SELECT Dept, SUM(Salary) FROM TEACHER GROUP BY Dept HAVING COUNT(*) > 2;">Demo: Group + Having</button>
+          <button class="btn g sm" data-sb="DESC TEACHER;">Demo: DESC Table</button>
+        </div>
+        <div id="sandbox-out" class="live-out" style="display:none"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: OUTPUT ORACLE -->
+    <section id="t-gue" class="tab-sec">
+      <div class="card card-accent" style="--ac:#f59f00">
+        <h2>🔮 Output Oracle — Guess the Exact Output</h2>
+        <p class="m">Spot the NULL traps, LIKE underscores, BETWEEN bounds, and HAVING filters before tapping! +10 XP each.</p>
+      </div>
+      <div id="gue"></div>
+    </section>
+
+    <!-- TAB 6: CBSE PYQ & SAMPLE PAPER VAULT -->
+    <section id="t-cbs" class="tab-sec">
+      <div class="boss-banner">
+        <div>
+          <h2 style="margin:0;color:#fff">🏆 CBSE PYQ &amp; Sample Paper Vault</h2>
+          <small>Board Marks Earned: <b id="mk" style="font-size:18px">0</b> / <b id="mk-tot">41</b> · Covers 1M, Assertion-Reason, 2M/3M Output &amp; 4M Case Studies</small>
+        </div>
+        <button class="btn" id="btn-boss" style="background:#231b3d">⚡ Start 5-Q Boss Sprint (2× XP!)</button>
+      </div>
+      <div id="boss-stage" class="card" style="display:none;border:3px solid #f76707"></div>
+      <div class="filter-pills" id="cbs-filters"></div>
+      <div id="cbs"></div>
+    </section>
+
+    <!-- TAB 7: MISTAKE VAULT, CW CHECKLIST & CHEATSHEET -->
+    <section id="t-vault" class="tab-sec">
+      <div class="card card-accent" style="--ac:#e03131">
+        <h2>📓 Mistake Vault (Auto-Saved Weak Spots)</h2>
+        <p class="m">Every wrong answer is captured here so you never repeat it in the board exam! Click "Mark Reviewed" once you master it.</p>
+        <div id="mistakes-list"></div>
+      </div>
+
+      <div class="card card-accent" style="--ac:#ae3ec9">
+        <h2>⚡ One-Page CBSE Last-Minute Cheatsheet</h2>
+        <div class="grid-2">
+          <div class="q"><b>1. 5 Golden Exam Traps:</b>
+• NULL test: <code>IS NULL</code> / <code>IS NOT NULL</code> (NEVER <code>= NULL</code>)
+• <code>COUNT(*)</code> counts NULLs; <code>COUNT(col)</code>/<code>AVG</code>/<code>SUM</code> skip NULLs
+• <code>BETWEEN 5 AND 40</code> includes 5 AND 40
+• <code>LIKE '_a%'</code> = 2nd letter 'a'; <code>'%a'</code> = ends with 'a'
+• <code>WHERE</code> filters rows; <code>HAVING</code> filters groups</div>
+          <div class="q"><b>2. Degree &amp; Cardinality Formulas:</b>
+• Degree = columns | Cardinality = rows
+• Cartesian <code>A × B</code>: Deg = d1+d2, Card = r1×r2
+• Equi-Join (<code>SELECT *</code>): keeps duplicate join col
+• <code>NATURAL JOIN</code>: Deg = d1+d2−1 (merges common col)
+• Alternate Keys = Candidate Keys − 1</div>
+        </div>
+      </div>
+
+      <div class="card card-accent" style="--ac:#0ca678">
+        <h2>📝 Notebook CW Checklist &amp; Controls</h2>
+        <div id="cw"></div>
+        <div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:10px">
+          <button class="btn g sm" id="btn-switch-student">👤 Switch Student</button>
+          <button class="btn g sm" id="btn-reset">🔄 Reset All Progress</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="sql-engine.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
