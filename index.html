@@ -7,14 +7,29 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Student Gate (Auto-skips if already saved in localStorage) -->
+  <!-- Login Gate (Student & Teacher) -->
   <div id="gate">
     <div class="box">
-      <div style="font-size:58px">🦊</div>
-      <h2>MySQL Revision Arena</h2>
-      <p class="m">Class XII NCERT Computer Science (083) · PYQs + Sample Papers + Live SQL Lab</p>
-      <input type="text" id="gname" placeholder="Your Name (e.g., Aarav)">
-      <input type="text" id="groll" placeholder="Class / Roll No (e.g., XII-A / 14)">
+      <div style="font-size:54px">🦊</div>
+      <h2 style="margin:4px 0">MySQL Revision Arena</h2>
+      <p class="m" style="margin:0 0 8px">Class XII NCERT Computer Science (083) · PYQs + Live SQL Lab</p>
+
+      <div class="role-tabs">
+        <button type="button" class="role-btn on" id="role-stu">🧑‍🎓 Student Login</button>
+        <button type="button" class="role-btn" id="role-tea">👩‍🏫 Teacher Login</button>
+      </div>
+
+      <div id="gate-stu">
+        <input type="text" id="gname" placeholder="Student Name (e.g., Aarav)">
+        <input type="text" id="groll" placeholder="Class / Roll No (e.g., XII-A / 14)">
+      </div>
+
+      <div id="gate-tea" style="display:none">
+        <input type="text" id="tname" placeholder="Teacher Name (e.g., Ms. Soujanya)" value="Teacher">
+        <input type="password" id="tpass" placeholder="Teacher Passcode (default: CBSE083)">
+        <p class="m" style="margin:4px 0;font-size:12px">Default passcode: <code>CBSE083</code> (can be changed inside Teacher View)</p>
+      </div>
+
       <p id="gerr" style="color:var(--bad);margin:4px 0;font-size:13px"></p>
       <button class="btn ok" id="gst" style="width:100%;font-size:16px">🚀 Launch SQL Mission</button>
     </div>
@@ -36,10 +51,11 @@
       <button class="icon-btn" id="btn-tables" title="View all CBSE tables">📋 Tables</button>
       <button class="icon-btn" id="btn-sound" title="Toggle arcade sound effects">🔊 SFX</button>
       <button class="icon-btn" id="btn-theme" title="Switch light/dark theme">☀️/🌙</button>
+      <button class="icon-btn" id="btn-auth" title="Switch Student or Teacher Login">👤 Login</button>
     </div>
   </header>
 
-  <!-- 7 Colour-Coded Arena Tabs -->
+  <!-- 7 Colour-Coded Arena Tabs (+ Teacher Tab when logged in as Teacher) -->
   <nav class="tabs" id="nav">
     <button data-t="mem" class="on">🧠 1. Visual Studio</button>
     <button data-t="blk">🧱 2. Blueprints &amp; Blocks</button>
@@ -48,6 +64,7 @@
     <button data-t="gue">🔮 5. Output Oracle</button>
     <button data-t="cbs">🏆 6. CBSE PYQ Vault</button>
     <button data-t="vault">📓 7. Mistakes &amp; Cheatsheet</button>
+    <button data-t="tea" id="tab-tea" style="display:none">📊 8. Teacher Dashboard</button>
   </nav>
 
   <!-- Mission Progress & Badges -->
@@ -216,16 +233,106 @@
         </div>
       </div>
 
+      <div class="card card-accent" style="--ac:#1c7ed6">
+        <h2>📤 Submit / Share Participation Progress</h2>
+        <p class="m" id="sync-status">Your progress is automatically saved under your Roll No on this device.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+          <button class="btn ok sm" id="btn-copy-code">📋 Copy Progress Code for Teacher</button>
+          <button class="btn g sm" id="btn-dl-code">💾 Download Progress JSON</button>
+        </div>
+        <p class="m" id="copy-msg" style="margin-top:6px"></p>
+      </div>
+
       <div class="card card-accent" style="--ac:#0ca678">
         <h2>📝 Notebook CW Checklist &amp; Controls</h2>
         <div id="cw"></div>
         <div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:10px">
-          <button class="btn g sm" id="btn-switch-student">👤 Switch Student</button>
-          <button class="btn g sm" id="btn-reset">🔄 Reset All Progress</button>
+          <button class="btn g sm" id="btn-switch-student">👤 Switch Student / Teacher</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 8: TEACHER ANALYTICS & RESET HUB -->
+    <section id="t-tea" class="tab-sec">
+      <div class="card card-accent" style="--ac:#0b7285">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <h2 style="margin:0">📊 Teacher Participation &amp; Analytics Hub</h2>
+            <p class="m" style="margin:2px 0 0">Monitor student participation, accuracy, weak questions, and reset class progress.</p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button class="btn g sm" id="btn-tea-refresh">🔄 Refresh</button>
+            <button class="btn ok sm" id="btn-tea-csv">📥 Export CSV</button>
+            <button class="btn sm" id="btn-tea-seed">🧪 Demo Class Data</button>
+            <button class="btn bad sm" id="btn-tea-reset-all">🔥 Reset ALL Progress</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="tea-kpis"></div>
+      </div>
+
+      <div class="card card-accent" style="--ac:#f76707">
+        <h2>🎯 Question Difficulty Analysis (Hardest First)</h2>
+        <p class="m">Questions sorted by lowest first-try accuracy so you know exactly which NCERT/CBSE concept to reteach.</p>
+        <div class="sc" id="tea-q-analysis"></div>
+      </div>
+
+      <div class="card card-accent" style="--ac:#6c4ef2">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+          <h2 style="margin:0">👩‍🎓 Student Participation &amp; Progress</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <input type="text" id="tea-search" placeholder="Search name or roll…" style="width:180px;padding:6px 10px">
+            <select id="tea-sort" style="padding:6px 10px;border-radius:10px;border:2px solid var(--bd);background:var(--code-bg);color:var(--tx);font-weight:700">
+              <option value="xp">Sort: Highest XP</option>
+              <option value="marks">Sort: Board Marks</option>
+              <option value="acc">Sort: Accuracy %</option>
+              <option value="roll">Sort: Roll No</option>
+              <option value="recent">Sort: Last Active</option>
+            </select>
+          </div>
+        </div>
+        <div class="sc" id="tea-students"></div>
+      </div>
+
+      <div class="card card-accent" style="--ac:#0ca678">
+        <h2>☁️ Multi-Device Classroom Sync &amp; Import</h2>
+        <p class="m">On separate phones/laptops? Either <b>paste student Progress Codes</b> below OR connect a free <b>Firebase Realtime Database URL</b> to sync all students live!</p>
+        <div class="grid-2">
+          <div>
+            <h3>📥 Import Student Progress Code(s)</h3>
+            <textarea class="sql-editor" id="tea-import-txt" rows="3" placeholder="Paste student Progress Code JSON here…"></textarea>
+            <button class="btn ok sm" id="btn-tea-import">➕ Import Student Data</button>
+            <span class="m" id="tea-import-msg"></span>
+          </div>
+          <div>
+            <h3>🔗 Live Cloud Sync (Optional Firebase RTDB)</h3>
+            <input type="text" id="tea-fb-url" placeholder="https://your-project-default-rtdb.firebaseio.com">
+            <div style="margin-top:6px">
+              <button class="btn sm" id="btn-tea-fb-save">Save &amp; Sync Cloud</button>
+              <button class="btn g sm" id="btn-tea-fb-link">🔗 Copy Student Live Link</button>
+            </div>
+            <p class="m" id="tea-fb-msg" style="margin-top:6px"></p>
+          </div>
+        </div>
+        <div style="margin-top:12px;border-top:1px solid var(--bd);padding-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <span class="m"><b>🔐 Change Teacher Passcode:</b></span>
+          <input type="text" id="tea-new-pass" placeholder="New passcode" style="width:160px;padding:6px 10px">
+          <button class="btn g sm" id="btn-tea-pass-save">Update Passcode</button>
+          <span class="m" id="tea-pass-msg"></span>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- Student Attempt Inspector Modal (for Teacher) -->
+  <div class="drawer" id="stu-drawer">
+    <div class="drawer-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2 style="margin:0" id="stu-modal-title">👩‍🎓 Student Breakdown</h2>
+        <button class="btn sm warn" id="close-stu-drawer">✖ Close</button>
+      </div>
+      <div id="stu-modal-body"></div>
+    </div>
+  </div>
 
   <script src="sql-engine.js"></script>
   <script src="data.js"></script>

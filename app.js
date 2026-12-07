@@ -14,6 +14,7 @@
   const D = window.SQL_DATA;
   const SQL = window.MiniSQL;
   const STORE_KEY = 'mysql_arena_xii_v2';
+  const ROSTER_KEY = 'mysql_arena_roster_v2';
 
   const LEVELS = [
     [0, 'SQL Rookie 🐣'],
@@ -27,19 +28,39 @@
   const COLORS = ['#e63973', '#0ca678', '#7048e8', '#1c7ed6', '#f59f00', '#f76707', '#ae3ec9'];
 
   const DEFAULT_STATE = () => ({
+    role: 'student', // 'student' | 'teacher'
     name: '',
     roll: '',
     xp: 0,
     streak: 0,
     sound: true,
     theme: 'light',
-    done: {},      // keys like 'b0', 'l0', 'w0', 'g0', 'c0'
+    done: {},        // keys like 'b0', 'l0', 'w0', 'g0', 'c0'
     marks: 0,
-    mistakes: [],  // { id, tag, question, given, expected, why }
-    cw: []
+    mistakes: [],    // { id, tag, question, given, expected, why }
+    attemptsLog: [], // { k, label, ok, v, t }
+    cw: [],
+    lastActive: 0
+  });
+
+  const DEFAULT_ROSTER = () => ({
+    teacherName: 'Teacher',
+    teacherPass: 'CBSE083',
+    fbUrl: '',
+    students: {}     // keyed by roll.trim().toLowerCase()
   });
 
   let state = loadState();
+  let roster = loadRoster();
+
+  // Auto-detect ?db=... classroom sync URL if teacher shared one
+  try {
+    const urlDb = new URLSearchParams(window.location.search).get('db');
+    if (urlDb && /^https:\/\/.+\.firebaseio\.com\/?$/i.test(urlDb.trim())) {
+      roster.fbUrl = urlDb.trim().replace(/\/+$/, '');
+      saveRoster();
+    }
+  } catch {}
 
   function loadState() {
     try {
@@ -51,8 +72,73 @@
     }
   }
 
+  function loadRoster() {
+    try {
+      const raw = localStorage.getItem(ROSTER_KEY);
+      if (!raw) return DEFAULT_ROSTER();
+      return Object.assign(DEFAULT_ROSTER(), JSON.parse(raw));
+    } catch {
+      return DEFAULT_ROSTER();
+    }
+  }
+
+  function saveRoster() {
+    try { localStorage.setItem(ROSTER_KEY, JSON.stringify(roster)); } catch {}
+  }
+
+  function rollKey(roll) {
+    return String(roll || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+  }
+
+  let cloudTimer = null;
+  function syncStudentToCloud(studentRec) {
+    if (!roster.fbUrl || typeof fetch !== 'function') return;
+    const key = rollKey(studentRec.roll);
+    if (!key) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => {
+      fetch(`${roster.fbUrl}/students/${encodeURIComponent(key)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(studentRec)
+      }).catch(() => {});
+    }, 900);
+  }
+
   function saveState() {
+    state.lastActive = Date.now();
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+    if (state.role === 'student' && state.name && state.roll) {
+      const key = rollKey(state.roll);
+      const rec = {
+        name: state.name,
+        roll: state.roll,
+        xp: state.xp,
+        streak: state.streak,
+        done: state.done,
+        marks: state.marks,
+        mistakes: state.mistakes,
+        attemptsLog: state.attemptsLog,
+        cw: state.cw,
+        lastActive: state.lastActive
+      };
+      roster.students[key] = rec;
+      saveRoster();
+      syncStudentToCloud(rec);
+    }
+  }
+
+  function logAttempt(qKey, label, ok, val) {
+    if (state.role !== 'student') return;
+    state.attemptsLog.push({
+      k: qKey,
+      label,
+      ok: ok ? 1 : 0,
+      v: String(val || '').slice(0, 120),
+      t: Date.now()
+    });
+    if (state.attemptsLog.length > 300) state.attemptsLog.shift();
+    saveState();
   }
 
   /* -------- Arcade Sound FX (Web Audio API, zero assets) -------- */
@@ -155,8 +241,20 @@
       .map(b => `<span class="bd${b[2]() ? ' on' : ''}" title="${esc(b[1])}">${b[0]}</span>`)
       .join('');
 
-    if (state.name) {
-      $('#student-label').textContent = `Playing as ${state.name} (${state.roll}) · NCERT Class XII CS (083)`;
+    if (state.role === 'teacher') {
+      $('#student-label').textContent = `👩‍🏫 Teacher View (${roster.teacherName}) · Class Participation & Analytics`;
+      $('#tab-tea').style.display = '';
+    } else {
+      $('#tab-tea').style.display = 'none';
+      if (state.name) {
+        $('#student-label').textContent = `🧑‍🎓 ${state.name} (${state.roll}) · NCERT Class XII CS (083)`;
+      }
+    }
+    const syncEl = $('#sync-status');
+    if (syncEl) {
+      syncEl.textContent = roster.fbUrl
+        ? '☁️ Live Cloud Sync ACTIVE — your attempts are automatically visible to your teacher!'
+        : '💾 Progress saved locally under your Roll No. Use "Copy Progress Code" below to send to your teacher if on a separate device.';
     }
     $('#btn-sound').textContent = state.sound ? '🔊 SFX' : '🔇 Muted';
   }
@@ -413,6 +511,7 @@
         w.style.display = 'block';
         if (built.toLowerCase() === target.toLowerCase()) {
           w.innerHTML = `✅ Perfect syntax! <code>${esc(target)}</code>`;
+          logAttempt('b' + i, '🧱 Block Q' + (i + 1) + ': ' + D.BLOCK_BUILDERS[i].title, true, built);
           if (!state.done['b' + i]) {
             state.done['b' + i] = 1;
             reward(10, 'SQL Block Master! 🧱');
@@ -424,6 +523,7 @@
           $(`#BWHY${i}`).innerHTML = `✅ Perfect syntax! <code>${esc(target)}</code>`;
         } else {
           w.innerHTML = `❌ Not quite. You built: <code>${esc(built || '(empty)')}</code>. Check clause order!`;
+          logAttempt('b' + i, '🧱 Block Q' + (i + 1) + ': ' + D.BLOCK_BUILDERS[i].title, false, built || '(empty)');
           penalize({
             id: 'b' + i, tag: D.BLOCK_BUILDERS[i].tag,
             question: D.BLOCK_BUILDERS[i].title,
@@ -476,6 +576,8 @@
           if (!ok) allOk = false;
         });
         $(`#LWHY${i}`).style.display = 'block';
+        const givenStr = inputs.map(x => x.value || '?').join(' | ');
+        logAttempt('l' + i, '🧩 Fill Q' + (i + 1) + ': ' + D.SKELETON_LAB[i].prompt, allOk, givenStr);
         if (allOk) {
           if (!state.done['l' + i]) {
             state.done['l' + i] = 1;
@@ -488,7 +590,7 @@
           penalize({
             id: 'l' + i, tag: 'Skeleton Lab Q' + (i + 1),
             question: D.SKELETON_LAB[i].prompt,
-            given: inputs.map(x => x.value || '?').join(' | '),
+            given: givenStr,
             expected: D.SKELETON_LAB[i].ans.map(a => a.split('|')[0]).join(' | '),
             why: D.SKELETON_LAB[i].why
           }, 'Check the red dashed boxes & single quotes! 🦊');
@@ -597,6 +699,7 @@
           out.className = 'live-out ' + (check.ok ? 'pass' : 'fail');
           out.innerHTML = `<b>${check.ok ? '✅ PASS:' : '❌ TRY AGAIN:'}</b> ${esc(check.msg)}` +
             `<div class="sc" style="margin-top:6px">${renderTableHTML({ name: 'Your Query Output', columns: check.res.columns, rows: check.res.rows })}</div>`;
+          logAttempt('w' + i, `⌨️ Write ${item.id}: ${item.tag}`, check.ok, userSQL || '(empty)');
           if (check.ok) {
             if (!state.done['w' + i]) {
               state.done['w' + i] = 1;
@@ -613,6 +716,7 @@
         } catch (err) {
           out.className = 'live-out fail';
           out.innerHTML = `<b>⚠️ SQL Syntax Error:</b> ${esc(err.message)}`;
+          logAttempt('w' + i, `⌨️ Write ${item.id}: ${item.tag}`, false, userSQL || '(syntax error)');
           penalize(null, 'SQL syntax hiccup — check spelling & quotes! 🦊');
         }
       }
@@ -662,6 +766,7 @@
       const g = D.OUTPUT_LAB[i];
       const ok = j === g.ans;
       $(`#G${i} .why`).style.display = 'block';
+      logAttempt('g' + i, `🔮 Output Q${i + 1} (${g.table})`, ok, g.opts[j]);
       if (ok) {
         b.classList.add('ok');
         if (!state.done['g' + i]) {
@@ -724,6 +829,7 @@
     const c = D.CBSE_VAULT[i];
     const ok = j === c.ans;
     $(`#C${i} .why`).style.display = 'block';
+    logAttempt('c' + i, `🏆 CBSE Q${i + 1} (${c.cat})`, ok, c.opts[j]);
     if (ok) {
       b.classList.add('ok');
       if (!state.done['c' + i]) {
@@ -844,24 +950,477 @@
     };
   }
 
-  /* -------- Student Gate, Theme, Sound & Reset -------- */
+  /* -------- Student Progress Share / Export -------- */
+  function buildStudentPayload() {
+    return {
+      name: state.name,
+      roll: state.roll,
+      xp: state.xp,
+      streak: state.streak,
+      done: state.done,
+      marks: state.marks,
+      mistakes: state.mistakes,
+      attemptsLog: state.attemptsLog,
+      cw: state.cw,
+      lastActive: state.lastActive || Date.now()
+    };
+  }
+
+  $('#btn-copy-code').onclick = async () => {
+    if (state.role !== 'student' || !state.roll) {
+      $('#copy-msg').textContent = 'Log in as a student first to generate your progress code.';
+      return;
+    }
+    const json = JSON.stringify(buildStudentPayload());
+    try {
+      await navigator.clipboard.writeText(json);
+      $('#copy-msg').textContent = '✅ Progress Code copied to clipboard! Paste/send it to your teacher.';
+    } catch {
+      prompt('Copy your Progress Code below:', json);
+      $('#copy-msg').textContent = '✅ Progress Code generated.';
+    }
+  };
+
+  $('#btn-dl-code').onclick = () => {
+    if (state.role !== 'student' || !state.roll) return;
+    const blob = new Blob([JSON.stringify(buildStudentPayload(), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sql-progress-${rollKey(state.roll)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  /* -------- TAB 8: Teacher Analytics & Reset Hub -------- */
+  function renderAllArenas() {
+    renderBlocksAndSkeletons();
+    renderSkeletonLab();
+    renderWriteArena();
+    renderOutputLab();
+    renderCBSEVault();
+    renderMistakes();
+    renderCW();
+    updateHUD();
+  }
+
+  function formatAgo(ts) {
+    if (!ts) return '—';
+    const diff = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+    if (diff < 1) return 'Just now';
+    if (diff < 60) return diff + 'm ago';
+    const hrs = Math.floor(diff / 60);
+    if (hrs < 24) return hrs + 'h ago';
+    return Math.floor(hrs / 24) + 'd ago';
+  }
+
+  function calcStudentStats(stu) {
+    const log = stu.attemptsLog || [];
+    const totalAtt = log.length;
+    const okAtt = log.filter(a => a.ok).length;
+    const acc = totalAtt ? Math.round((okAtt * 100) / totalAtt) : 0;
+    const solvedCount = Object.keys(stu.done || {}).length;
+    const okKeys = new Set(log.filter(a => a.ok).map(a => a.k));
+    const stuck = [...new Set(log.map(a => a.k))].filter(k => !okKeys.has(k) && !(stu.done || {})[k]);
+    return { totalAtt, okAtt, acc, solvedCount, stuck };
+  }
+
+  function renderTeacherDashboard() {
+    const students = Object.values(roster.students || {});
+    const totalStudents = students.length;
+    const totalAttempts = students.reduce((s, x) => s + (x.attemptsLog || []).length, 0);
+    const totalCorrect = students.reduce((s, x) => s + (x.attemptsLog || []).filter(a => a.ok).length, 0);
+    const avgAcc = totalAttempts ? Math.round((totalCorrect * 100) / totalAttempts) : 0;
+    const maxMarks = D.CBSE_VAULT.reduce((s, q) => s + q.marks, 0);
+    const avgMarks = totalStudents ? (students.reduce((s, x) => s + (x.marks || 0), 0) / totalStudents).toFixed(1) : '0';
+    const topStu = students.slice().sort((a, b) => (b.xp || 0) - (a.xp || 0))[0];
+
+    // Question difficulty aggregation (hardest first)
+    const qMap = {};
+    students.forEach(stu => {
+      const seen = {};
+      (stu.attemptsLog || []).forEach(a => {
+        const q = qMap[a.k] || (qMap[a.k] = { k: a.k, label: a.label || a.k, st: 0, ft: 0, at: 0, wrong: {} });
+        if (!seen[a.k]) {
+          seen[a.k] = 1;
+          q.st++;
+          if (a.ok) q.ft++;
+        }
+        q.at++;
+        if (!a.ok) {
+          const ans = a.v || '(blank)';
+          q.wrong[ans] = (q.wrong[ans] || 0) + 1;
+        }
+      });
+    });
+
+    const qList = Object.values(qMap).sort((a, b) => (a.ft / a.st) - (b.ft / b.st));
+    const hardest = qList[0];
+
+    $('#tea-kpis').innerHTML = [
+      ['👩‍🎓', totalStudents, 'Students Participated', '#6c4ef2'],
+      ['📝', totalAttempts, 'Total Attempts', '#1c7ed6'],
+      ['🎯', avgAcc + '%', 'Class Accuracy', '#0ca678'],
+      ['🏆', `${avgMarks} / ${maxMarks}`, 'Avg CBSE Marks', '#f76707'],
+      ['🥇', topStu ? `${topStu.name} (${topStu.xp} XP)` : '—', 'Top Performer', '#e63973'],
+      ['⚠️', hardest ? `${Math.round((hardest.ft * 100) / hardest.st)}% (${hardest.k.toUpperCase()})` : '—', 'Hardest Question', '#e03131']
+    ].map(k => `<div class="kpi-card" style="--kc:${k[3]}">
+      <div class="kpi-val">${k[0]} ${esc(k[1])}</div>
+      <div class="kpi-lbl">${esc(k[2])}</div>
+    </div>`).join('');
+
+    if (qList.length === 0) {
+      $('#tea-q-analysis').innerHTML = `<p class="m">No student attempts recorded yet. Students can log in and attempt questions, or click <b>🧪 Demo Class Data</b> above to preview analytics.</p>`;
+    } else {
+      $('#tea-q-analysis').innerHTML = `<table class="sql-tbl">
+        <tr><th>Question</th><th>Students</th><th>First-Try %</th><th>Avg Tries</th><th>Most Common Wrong Answer</th></tr>
+        ${qList.map(q => {
+          const ftPct = Math.round((q.ft * 100) / q.st);
+          const cls = ftPct >= 75 ? 'acc-hi' : ftPct >= 45 ? 'acc-md' : 'acc-lo';
+          const topWrong = Object.entries(q.wrong).sort((a, b) => b[1] - a[1])[0];
+          return `<tr>
+            <td><b>${esc(q.label)}</b></td>
+            <td>${q.st}</td>
+            <td><span class="acc-pill ${cls}">${ftPct}%</span></td>
+            <td>${(q.at / q.st).toFixed(1)}</td>
+            <td>${topWrong ? `<code>${esc(topWrong[0])}</code> <span class="m">×${topWrong[1]}</span>` : '<span class="m">—</span>'}</td>
+          </tr>`;
+        }).join('')}
+      </table>`;
+    }
+
+    const search = ($('#tea-search').value || '').trim().toLowerCase();
+    const sortBy = $('#tea-sort').value;
+    let filtered = students.filter(s =>
+      !search ||
+      String(s.name || '').toLowerCase().includes(search) ||
+      String(s.roll || '').toLowerCase().includes(search)
+    );
+
+    filtered.sort((a, b) => {
+      const sa = calcStudentStats(a), sb = calcStudentStats(b);
+      if (sortBy === 'marks') return (b.marks || 0) - (a.marks || 0);
+      if (sortBy === 'acc') return sb.acc - sa.acc;
+      if (sortBy === 'recent') return (b.lastActive || 0) - (a.lastActive || 0);
+      if (sortBy === 'roll') return String(a.roll).localeCompare(String(b.roll), undefined, { numeric: true });
+      return (b.xp || 0) - (a.xp || 0);
+    });
+
+    if (filtered.length === 0) {
+      $('#tea-students').innerHTML = `<p class="m">${totalStudents ? 'No matching students for that search.' : 'No students have participated yet.'}</p>`;
+    } else {
+      $('#tea-students').innerHTML = `<table class="sql-tbl">
+        <tr><th>Roll No</th><th>Name</th><th>XP</th><th>Marks /${maxMarks}</th><th>Solved /${TOTAL_TASKS}</th><th>Attempts</th><th>Accuracy</th><th>Stuck On</th><th>Last Active</th><th>Actions</th></tr>
+        ${filtered.map(s => {
+          const st = calcStudentStats(s);
+          const rk = rollKey(s.roll);
+          const cls = st.acc >= 75 ? 'acc-hi' : st.acc >= 45 ? 'acc-md' : 'acc-lo';
+          return `<tr>
+            <td><b>${esc(s.roll)}</b></td>
+            <td>${esc(s.name)}</td>
+            <td><b>${s.xp || 0}</b></td>
+            <td>${s.marks || 0}</td>
+            <td>${st.solvedCount}</td>
+            <td>${st.totalAtt}</td>
+            <td><span class="acc-pill ${cls}">${st.acc}%</span></td>
+            <td>${st.stuck.length ? esc(st.stuck.map(k => k.toUpperCase()).join(', ')) : '✅ None'}</td>
+            <td class="m">${formatAgo(s.lastActive)}</td>
+            <td style="white-space:nowrap">
+              <button class="btn sm" data-insp="${esc(rk)}">🔍 Inspect</button>
+              <button class="btn bad sm" data-rst1="${esc(rk)}">🗑️ Reset</button>
+            </td>
+          </tr>`;
+        }).join('')}
+      </table>`;
+    }
+
+    if ($('#tea-fb-url') && !$('#tea-fb-url').value && roster.fbUrl) {
+      $('#tea-fb-url').value = roster.fbUrl;
+    }
+  }
+
+  async function pullCloudStudents() {
+    if (!roster.fbUrl || typeof fetch !== 'function') return;
+    try {
+      const resp = await fetch(`${roster.fbUrl}/students.json`);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      if (data && typeof data === 'object') {
+        Object.entries(data).forEach(([k, val]) => {
+          if (val && val.roll) roster.students[k] = val;
+        });
+        saveRoster();
+      }
+      if ($('#tea-fb-msg')) $('#tea-fb-msg').textContent = '☁️ Synced latest cloud student data!';
+    } catch (err) {
+      if ($('#tea-fb-msg')) $('#tea-fb-msg').textContent = '⚠️ Cloud sync failed: ' + err.message;
+    }
+  }
+
+  $('#tea-search').oninput = renderTeacherDashboard;
+  $('#tea-sort').onchange = renderTeacherDashboard;
+
+  $('#btn-tea-refresh').onclick = async () => {
+    await pullCloudStudents();
+    renderTeacherDashboard();
+    say('Teacher analytics refreshed! 📊');
+  };
+
+  $('#tea-students').onclick = async e => {
+    const insp = e.target.dataset.insp;
+    const rst1 = e.target.dataset.rst1;
+    if (insp) {
+      const s = roster.students[insp];
+      if (!s) return;
+      const st = calcStudentStats(s);
+      $('#stu-modal-title').textContent = `👩‍🎓 ${s.name} (${s.roll})`;
+      $('#stu-modal-body').innerHTML = `
+        <p><b>XP:</b> ${s.xp || 0} · <b>CBSE Marks:</b> ${s.marks || 0} · <b>Solved:</b> ${st.solvedCount}/${TOTAL_TASKS} · <b>Accuracy:</b> ${st.acc}% (${st.okAtt}/${st.totalAtt})</p>
+        <h3>Attempt History (${(s.attemptsLog || []).length})</h3>
+        ${(s.attemptsLog || []).length === 0 ? '<p class="m">No attempts yet.</p>' : `<div class="sc"><table class="sql-tbl">
+          <tr><th>Question</th><th>Result</th><th>Submitted</th></tr>
+          ${(s.attemptsLog || []).slice().reverse().map(a => `<tr>
+            <td>${esc(a.label || a.k)}</td>
+            <td>${a.ok ? '✅ Correct' : '❌ Wrong'}</td>
+            <td><code>${esc(a.v)}</code></td>
+          </tr>`).join('')}
+        </table></div>`}
+      `;
+      $('#stu-drawer').classList.add('on');
+    } else if (rst1) {
+      const s = roster.students[rst1];
+      if (!s) return;
+      if (confirm(`Reset ALL progress and attempts for ${s.name} (${s.roll})?`)) {
+        delete roster.students[rst1];
+        saveRoster();
+        if (state.role === 'student' && rollKey(state.roll) === rst1) {
+          state = DEFAULT_STATE();
+          try { localStorage.removeItem(STORE_KEY); } catch {}
+        }
+        if (roster.fbUrl && typeof fetch === 'function') {
+          fetch(`${roster.fbUrl}/students/${encodeURIComponent(rst1)}.json`, { method: 'DELETE' }).catch(() => {});
+        }
+        renderTeacherDashboard();
+        say(`Reset progress for ${s.name}! 🗑️`);
+      }
+    }
+  };
+
+  $('#close-stu-drawer').onclick = () => $('#stu-drawer').classList.remove('on');
+  $('#stu-drawer').onclick = e => { if (e.target.id === 'stu-drawer') $('#stu-drawer').classList.remove('on'); };
+
+  /* Teacher: Reset ALL Students' Progress */
+  $('#btn-tea-reset-all').onclick = async () => {
+    if (!confirm('Reset ALL student participation, XP, marks, mistakes, and analytics? This cannot be undone!')) return;
+    roster.students = {};
+    saveRoster();
+    const keepTheme = state.theme;
+    const keepSound = state.sound;
+    state = DEFAULT_STATE();
+    state.role = 'teacher';
+    state.name = roster.teacherName;
+    state.theme = keepTheme;
+    state.sound = keepSound;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+    if (roster.fbUrl && typeof fetch === 'function') {
+      try { await fetch(`${roster.fbUrl}/students.json`, { method: 'DELETE' }); } catch {}
+    }
+    renderAllArenas();
+    renderTeacherDashboard();
+    say('All class progress has been reset! 🔄');
+  };
+
+  /* Teacher: Export CSV */
+  $('#btn-tea-csv').onclick = () => {
+    const students = Object.values(roster.students || {});
+    const rows = [['Roll No', 'Name', 'XP', 'Board Marks', 'Solved', 'Attempts', 'Accuracy %', 'Stuck On']];
+    students.forEach(s => {
+      const st = calcStudentStats(s);
+      rows.push([s.roll, s.name, s.xp || 0, s.marks || 0, st.solvedCount, st.totalAtt, st.acc, st.stuck.join(' ')]);
+    });
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'mysql-class12-participation.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  /* Teacher: Seed Demo Class Data for instant preview */
+  $('#btn-tea-seed').onclick = () => {
+    const now = Date.now();
+    const demo = [
+      {
+        name: 'Aarav Sharma', roll: 'XII-A/01', xp: 165, streak: 4, marks: 18,
+        done: { b0: 1, b1: 1, l0: 1, w0: 1, w1: 1, g0: 1, g6: 1, c0: 1, c4: 1, c9: 1, c10: 1, c16: 1 },
+        attemptsLog: [
+          { k: 'w1', label: '⌨️ Write W2: EMP · NULL Trap (PYQ)', ok: 0, v: 'SELECT Name, City FROM EMP WHERE Salary = NULL;', t: now - 500000 },
+          { k: 'w1', label: '⌨️ Write W2: EMP · NULL Trap (PYQ)', ok: 1, v: 'SELECT Name, City FROM EMP WHERE Salary IS NULL;', t: now - 450000 },
+          { k: 'g6', label: '🔮 Output Q7 (EMP)', ok: 1, v: 'Empty set', t: now - 400000 },
+          { k: 'c9', label: '🏆 CBSE Q10 (CBSE PYQ · 2M Output)', ok: 1, v: 'Notebook 3200 | Bag 11250 | Marker 1800', t: now - 300000 }
+        ],
+        lastActive: now - 120000
+      },
+      {
+        name: 'Diya Nair', roll: 'XII-A/07', xp: 245, streak: 6, marks: 26,
+        done: { b0: 1, b1: 1, b2: 1, l0: 1, l1: 1, w0: 1, w1: 1, w2: 1, g0: 1, g1: 1, c0: 1, c1: 1, c2: 1, c9: 1, c10: 1, c11: 1, c16: 1, c17: 1 },
+        attemptsLog: [
+          { k: 'w1', label: '⌨️ Write W2: EMP · NULL Trap (PYQ)', ok: 1, v: 'SELECT Name, City FROM EMP WHERE Salary IS NULL;', t: now - 600000 },
+          { k: 'w2', label: '⌨️ Write W3: EMP · GROUP BY + HAVING (PYQ)', ok: 0, v: 'SELECT Dept, AVG(Salary) FROM EMP WHERE COUNT(*)>1 GROUP BY Dept;', t: now - 520000 },
+          { k: 'w2', label: '⌨️ Write W3: EMP · GROUP BY + HAVING (PYQ)', ok: 1, v: 'SELECT Dept, AVG(Salary) FROM EMP GROUP BY Dept HAVING COUNT(*)>1;', t: now - 480000 },
+          { k: 'g1', label: '🔮 Output Q2 (EMP)', ok: 1, v: 'D1 37500 | D2 51500 | D3 62000', t: now - 200000 }
+        ],
+        lastActive: now - 60000
+      },
+      {
+        name: 'Kabir Verma', roll: 'XII-A/15', xp: 55, streak: 1, marks: 5,
+        done: { b0: 1, l0: 1, c0: 1, c1: 1, c2: 1 },
+        attemptsLog: [
+          { k: 'w1', label: '⌨️ Write W2: EMP · NULL Trap (PYQ)', ok: 0, v: 'SELECT Name, City FROM EMP WHERE Salary = NULL;', t: now - 900000 },
+          { k: 'g6', label: '🔮 Output Q7 (EMP)', ok: 0, v: 'Farid', t: now - 850000 },
+          { k: 'g1', label: '🔮 Output Q2 (EMP)', ok: 0, v: 'D1 25000 | D2 51500 | D3 62000', t: now - 800000 },
+          { k: 'c0', label: '🏆 CBSE Q1 (CBSE PYQ · 1M MCQ)', ok: 1, v: 'ALTER', t: now - 700000 }
+        ],
+        lastActive: now - 700000
+      }
+    ];
+    demo.forEach(s => { roster.students[rollKey(s.roll)] = s; });
+    saveRoster();
+    renderTeacherDashboard();
+    say('Loaded 3 demo students for class preview! 🧪');
+  };
+
+  /* Teacher: Import Student Progress JSON */
+  $('#btn-tea-import').onclick = () => {
+    const raw = ($('#tea-import-txt').value || '').trim();
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      let added = 0;
+      list.forEach(item => {
+        if (item && item.roll && item.name) {
+          roster.students[rollKey(item.roll)] = item;
+          added++;
+        }
+      });
+      if (!added) throw new Error('Missing student name/roll');
+      saveRoster();
+      $('#tea-import-txt').value = '';
+      $('#tea-import-msg').textContent = `✅ Imported ${added} student record(s)!`;
+      renderTeacherDashboard();
+    } catch (err) {
+      $('#tea-import-msg').textContent = '❌ Invalid Progress Code: ' + err.message;
+    }
+  };
+
+  /* Teacher: Cloud Sync Settings & Passcode */
+  $('#btn-tea-fb-save').onclick = async () => {
+    const url = ($('#tea-fb-url').value || '').trim().replace(/\/+$/, '');
+    if (url && !/^https:\/\/.+\.firebaseio\.com$/i.test(url)) {
+      $('#tea-fb-msg').textContent = '❌ Enter a valid https://...firebaseio.com URL (or leave empty for offline).';
+      return;
+    }
+    roster.fbUrl = url;
+    saveRoster();
+    if (url) await pullCloudStudents();
+    else $('#tea-fb-msg').textContent = 'Cloud sync disabled (using local device storage).';
+    renderTeacherDashboard();
+  };
+
+  $('#btn-tea-fb-link').onclick = async () => {
+    const url = ($('#tea-fb-url').value || '').trim().replace(/\/+$/, '');
+    if (!url) {
+      $('#tea-fb-msg').textContent = 'Paste and save your Firebase RTDB URL first.';
+      return;
+    }
+    const shareUrl = `${location.origin}${location.pathname}?db=${encodeURIComponent(url)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      $('#tea-fb-msg').textContent = '✅ Live student link copied! Share it with your class.';
+    } catch {
+      prompt('Share this link with your students:', shareUrl);
+    }
+  };
+
+  $('#btn-tea-pass-save').onclick = () => {
+    const np = ($('#tea-new-pass').value || '').trim();
+    if (np.length < 3) {
+      $('#tea-pass-msg').textContent = 'Passcode must be at least 3 characters.';
+      return;
+    }
+    roster.teacherPass = np;
+    saveRoster();
+    $('#tea-new-pass').value = '';
+    $('#tea-pass-msg').textContent = '✅ Teacher passcode updated!';
+  };
+
+  /* -------- Login Gate (Student & Teacher), Theme, Sound -------- */
+  let loginRole = 'student';
+  function setLoginRole(role) {
+    loginRole = role;
+    $('#role-stu').classList.toggle('on', role === 'student');
+    $('#role-tea').classList.toggle('on', role === 'teacher');
+    $('#gate-stu').style.display = role === 'student' ? 'block' : 'none';
+    $('#gate-tea').style.display = role === 'teacher' ? 'block' : 'none';
+    $('#gerr').textContent = '';
+    $('#gst').textContent = role === 'teacher' ? '👩‍🏫 Open Teacher Dashboard' : '🚀 Launch SQL Mission';
+  }
+  $('#role-stu').onclick = () => setLoginRole('student');
+  $('#role-tea').onclick = () => setLoginRole('teacher');
+
   function enterGate() {
+    $('#gerr').textContent = '';
+    if (loginRole === 'teacher') {
+      const tn = ($('#tname').value || '').trim() || 'Teacher';
+      const tp = ($('#tpass').value || '').trim();
+      if (tp !== roster.teacherPass) {
+        $('#gerr').textContent = 'Incorrect teacher passcode (default is CBSE083).';
+        return;
+      }
+      roster.teacherName = tn;
+      saveRoster();
+      state.role = 'teacher';
+      state.name = tn;
+      state.roll = 'TEACHER';
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+      $('#gate').style.display = 'none';
+      updateHUD();
+      pullCloudStudents().then(renderTeacherDashboard);
+      renderTeacherDashboard();
+      switchTab('tea');
+      say(`Welcome ${tn}! Class analytics ready 📊`);
+      return;
+    }
+
     const n = $('#gname').value.trim();
     const r = $('#groll').value.trim();
     if (!n || !r) {
-      $('#gerr').textContent = 'Please enter both your name and roll/class.';
+      $('#gerr').textContent = 'Please enter both student name and roll/class.';
       return;
     }
-    state.name = n;
-    state.roll = r;
+    const key = rollKey(r);
+    const existing = roster.students[key];
+    const keepTheme = state.theme;
+    const keepSound = state.sound;
+    state = Object.assign(DEFAULT_STATE(), existing || {}, {
+      role: 'student',
+      name: n,
+      roll: r,
+      theme: keepTheme,
+      sound: keepSound
+    });
     saveState();
     $('#gate').style.display = 'none';
-    updateHUD();
-    say(`Welcome ${n}! Let's conquer Class 12 SQL! 🚀`);
+    renderAllArenas();
+    switchTab('mem');
+    say(existing ? `Welcome back ${n}! Resuming your ${state.xp} XP mission 🚀` : `Welcome ${n}! Let's conquer Class 12 SQL! 🚀`);
   }
 
   $('#gst').onclick = enterGate;
-  ['gname', 'groll'].forEach(id => $('#' + id).onkeydown = e => { if (e.key === 'Enter') enterGate(); });
+  ['gname', 'groll', 'tname', 'tpass'].forEach(id => {
+    if ($('#' + id)) $('#' + id).onkeydown = e => { if (e.key === 'Enter') enterGate(); };
+  });
 
   $('#btn-sound').onclick = () => {
     state.sound = !state.sound;
@@ -875,34 +1434,28 @@
     saveState();
   };
 
-  $('#btn-switch-student').onclick = () => {
-    $('#gname').value = state.name;
-    $('#groll').value = state.roll;
+  function openLoginModal() {
+    $('#gname').value = state.role === 'student' ? (state.name || '') : '';
+    $('#groll').value = state.role === 'student' ? (state.roll || '') : '';
+    $('#tpass').value = '';
+    setLoginRole(state.role || 'student');
     $('#gate').style.display = 'flex';
-  };
-
-  $('#btn-reset').onclick = () => {
-    if (confirm('Reset all XP, badges, and solved progress?')) {
-      state = DEFAULT_STATE();
-      saveState();
-      location.reload();
-    }
-  };
+  }
+  $('#btn-auth').onclick = openLoginModal;
+  $('#btn-switch-student').onclick = openLoginModal;
 
   /* -------- Boot -------- */
   document.documentElement.setAttribute('data-theme', state.theme || 'light');
-  if (state.name && state.roll) {
+  if (state.name && (state.roll || state.role === 'teacher')) {
     $('#gate').style.display = 'none';
   }
   renderDatasets();
   renderFlow();
   renderPostersAndCards();
-  renderBlocksAndSkeletons();
-  renderSkeletonLab();
-  renderWriteArena();
-  renderOutputLab();
-  renderCBSEVault();
-  renderMistakes();
-  renderCW();
-  updateHUD();
+  renderAllArenas();
+  if (state.role === 'teacher') {
+    pullCloudStudents().then(renderTeacherDashboard);
+    renderTeacherDashboard();
+    switchTab('tea');
+  }
 })();

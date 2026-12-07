@@ -150,6 +150,7 @@ body {
 .tabs button:nth-child(5) { --c: #f59f00; }
 .tabs button:nth-child(6) { --c: #f76707; }
 .tabs button:nth-child(7) { --c: #ae3ec9; }
+.tabs button:nth-child(8) { --c: #0b7285; }
 
 /* Progress + Badges strip */
 .mission-bar {
@@ -671,3 +672,75 @@ textarea.sql-editor:focus, input[type="text"]:focus {
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
 }
 #gate .box input { margin: 6px 0; }
+#gate .box input[type="password"] {
+  width: 100%;
+  padding: 10px;
+  border-radius: 11px;
+  border: 2px solid var(--bd);
+  background: var(--code-bg);
+  color: var(--tx);
+  font-size: 14px;
+}
+
+.role-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.role-btn {
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--bd);
+  background: var(--bg);
+  color: var(--tx);
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.role-btn.on {
+  background: var(--pri);
+  color: #fff;
+  border-color: var(--pri);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18);
+}
+
+.btn.bad { background: var(--bad); }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.kpi-card {
+  background: var(--code-bg);
+  border: 1.5px solid var(--bd);
+  border-top: 4px solid var(--kc, var(--pri));
+  border-radius: 14px;
+  padding: 12px;
+  text-align: center;
+}
+.kpi-val {
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--kc, var(--pri));
+  line-height: 1.15;
+}
+.kpi-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mut);
+  margin-top: 3px;
+}
+.acc-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-weight: 800;
+  font-size: 12px;
+}
+.acc-hi { background: #b2f2bb; color: #0b6e35; }
+.acc-md { background: #fff3bf; color: #7c2d12; }
+.acc-lo { background: #ffc9c9; color: #a51d24; }
