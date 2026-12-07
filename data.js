@@ -596,6 +596,16 @@
       prompt: 'Write a SQL command to create table COURSE with Cid (INT, Primary Key), Cname (VARCHAR(25), NOT NULL), and Fees (INT).',
       expectedSQL: 'CREATE TABLE COURSE (Cid INT PRIMARY KEY, Cname VARCHAR(25) NOT NULL, Fees INT);',
       hint: 'CREATE TABLE COURSE (Cid INT PRIMARY KEY, Cname VARCHAR(25) NOT NULL, Fees INT);'
+    },
+    {
+      id: 'W15',
+      tag: 'TRAIN & BOOKING · Join + Group By (CBSE Case Study)',
+      xp: 20,
+      tables: ['TRAIN', 'BOOKING'],
+      prompt: 'Display TName and total Seats booked for each train using TRAIN and BOOKING.',
+      expectedSQL: 'SELECT TName, SUM(Seats) FROM TRAIN, BOOKING WHERE TRAIN.TNo = BOOKING.TNo GROUP BY TName;',
+      checkOrder: false,
+      hint: 'SELECT TName, SUM(Seats) FROM TRAIN, BOOKING WHERE TRAIN.TNo = BOOKING.TNo GROUP BY TName;'
     }
   ];
 
@@ -705,6 +715,13 @@
       opts: ['447', '450', '445', '3'],
       ans: 0,
       why: 'MAX(Price) = 450 (Bag), MIN(Price) = 3 (Eraser). 450 − 3 = 447!'
+    },
+    {
+      table: 'TRAIN + BOOKING',
+      sql: 'SELECT PName, TName FROM TRAIN NATURAL JOIN BOOKING WHERE Seats >= 3;',
+      opts: ['Diya Rajdhani Exp | Meera Karnataka Exp', 'Aarav Shatabdi Exp | Diya Rajdhani Exp', 'Diya Rajdhani Exp | Kabir Shatabdi Exp', 'Meera Karnataka Exp'],
+      ans: 0,
+      why: 'Seats >= 3 → Diya (4, Train 12951 Rajdhani Exp) and Meera (3, Train 12627 Karnataka Exp).'
     }
   ];
 
@@ -885,23 +902,52 @@
     }
   ];
 
-  /* Live Query Flow Visualizer Presets */
+  /* Live Query Flow Visualizer Presets (linked to Active Reference Datasets 0..4) */
   const FLOW_PRESETS = [
     {
-      label: '🎯 Group + Having (D1/D2)',
+      ds: 0,
+      label: '🎯 EMP: Group + Having (D1/D2)',
       sql: 'SELECT Dept, COUNT(*) AS EmpCount, AVG(Salary) AS AvgSal FROM EMP WHERE Salary IS NOT NULL GROUP BY Dept HAVING COUNT(*) > 1 ORDER BY AvgSal DESC;'
     },
     {
-      label: '🔍 Filter + Sort (Hyd/High Pay)',
-      sql: "SELECT Name, City, Salary FROM EMP WHERE City = 'Hyd' OR Salary > 55000 ORDER BY Salary DESC;"
-    },
-    {
-      label: '🔗 Equi-Join (EMP + DEPT)',
+      ds: 0,
+      label: '🔗 EMP + DEPT: Equi-Join',
       sql: "SELECT Name, EMP.Dept, Head, City FROM EMP, DEPT WHERE EMP.Dept = DEPT.Dept AND City <> 'Hyd' ORDER BY Name;"
     },
     {
-      label: '⚠️ NULL Trap Demo (= NULL vs IS NULL)',
+      ds: 0,
+      label: '⚠️ EMP: NULL Trap (IS NULL)',
       sql: 'SELECT Name, Dept, Salary FROM EMP WHERE Salary IS NULL;'
+    },
+    {
+      ds: 1,
+      label: '🛒 ITEM: Between + Order By',
+      sql: 'SELECT Iname, Price, Qty, Price * Qty AS Value FROM ITEM WHERE Price BETWEEN 5 AND 40 ORDER BY Price DESC;'
+    },
+    {
+      ds: 2,
+      label: '👩‍🏫 TEACHER: Dept Buckets + Having',
+      sql: 'SELECT Dept, COUNT(*) AS Teachers, AVG(Salary) AS AvgSal FROM TEACHER WHERE Age >= 32 GROUP BY Dept HAVING COUNT(*) > 2 ORDER BY AvgSal DESC;'
+    },
+    {
+      ds: 2,
+      label: '🤝 TEACHER + POST: Natural Join',
+      sql: 'SELECT TName, Dept, Place, Salary FROM TEACHER NATURAL JOIN POST WHERE Salary >= 25000 ORDER BY Salary DESC;'
+    },
+    {
+      ds: 3,
+      label: '👗 GARMENT: Size Buckets + Having',
+      sql: 'SELECT SIZE, COUNT(*) AS Pieces, MAX(PRICE) AS MaxPrice FROM GARMENT WHERE PRICE >= 800 GROUP BY SIZE HAVING COUNT(*) >= 2 ORDER BY MaxPrice DESC;'
+    },
+    {
+      ds: 3,
+      label: '🧵 GARMENT + FABRIC: Avg by Type',
+      sql: 'SELECT TYPE, COUNT(*) AS Items, AVG(PRICE) AS AvgPrice FROM GARMENT NATURAL JOIN FABRIC GROUP BY TYPE ORDER BY AvgPrice DESC;'
+    },
+    {
+      ds: 4,
+      label: '🚆 TRAIN + BOOKING: Seats per Train',
+      sql: 'SELECT TName, SUM(Seats) AS TotalSeats FROM TRAIN, BOOKING WHERE TRAIN.TNo = BOOKING.TNo GROUP BY TName HAVING SUM(Seats) >= 3 ORDER BY TotalSeats DESC;'
     }
   ];
 

@@ -744,3 +744,43 @@ textarea.sql-editor:focus, input[type="text"]:focus {
 .acc-hi { background: #b2f2bb; color: #0b6e35; }
 .acc-md { background: #fff3bf; color: #7c2d12; }
 .acc-lo { background: #ffc9c9; color: #a51d24; }
+
+body.portal-locked header,
+body.portal-locked nav.tabs,
+body.portal-locked .mission-bar,
+body.portal-locked main,
+body.portal-locked #mas {
+  display: none !important;
+}
+
+.bucket-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+.bucket-card {
+  flex: 1 1 230px;
+  max-width: 100%;
+  background: var(--card);
+  border: 2px solid #7048e8;
+  border-top: 5px solid #7048e8;
+  border-radius: 12px;
+  padding: 9px 10px;
+  margin: 0;
+  overflow-x: auto;
+}
+.bucket-card.dropped {
+  border-color: var(--bad);
+  border-top-color: var(--bad);
+  opacity: 0.6;
+}
+.bucket-card table.sql-tbl {
+  width: 100%;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.bucket-card table.sql-tbl th,
+.bucket-card table.sql-tbl td {
+  padding: 3px 6px;
+}

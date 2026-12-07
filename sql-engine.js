@@ -648,9 +648,12 @@
       groups = rows.map(r => ({ keyParts: [], rows: [r] }));
     }
 
+    trace.hasGroupBy = groupCols.length > 0;
+    trace.groupByLabel = groupCols.map(exprLabel).join(', ');
     trace.groups = groups.map(g => ({
-      key: g.keyParts.join(', '),
+      key: g.keyParts.map(v => v === null ? 'NULL' : v).join(', '),
       count: g.rows.length,
+      rows: g.rows.map(r => r.values.slice()),
       passed: havingExpr ? evalExpr(havingExpr, g.rows[0] || makeCtxRow(fields, []), g.rows) === true : true
     }));
 
@@ -699,6 +702,8 @@
         return true;
       });
     }
+
+    trace.projectedRows = resultEntries.map(e => e.rowVals.slice());
 
     // ORDER BY
     if (p.eatKW('ORDER')) {

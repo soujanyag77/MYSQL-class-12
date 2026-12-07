@@ -6,7 +6,7 @@
   <title>MySQL Revision Arena – Class XII CS (083)</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="portal-locked">
   <!-- Login Gate (Student & Teacher) -->
   <div id="gate">
     <div class="box">
@@ -26,8 +26,7 @@
 
       <div id="gate-tea" style="display:none">
         <input type="text" id="tname" placeholder="Teacher Name (e.g., Ms. Soujanya)" value="Teacher">
-        <input type="password" id="tpass" placeholder="Teacher Passcode (default: CBSE083)">
-        <p class="m" style="margin:4px 0;font-size:12px">Default passcode: <code>CBSE083</code> (can be changed inside Teacher View)</p>
+        <input type="password" id="tpass" placeholder="Enter Teacher Passcode">
       </div>
 
       <p id="gerr" style="color:var(--bad);margin:4px 0;font-size:13px"></p>
@@ -51,7 +50,7 @@
       <button class="icon-btn" id="btn-tables" title="View all CBSE tables">📋 Tables</button>
       <button class="icon-btn" id="btn-sound" title="Toggle arcade sound effects">🔊 SFX</button>
       <button class="icon-btn" id="btn-theme" title="Switch light/dark theme">☀️/🌙</button>
-      <button class="icon-btn" id="btn-auth" title="Switch Student or Teacher Login">👤 Login</button>
+      <button class="icon-btn" id="btn-auth" title="Logout or switch account">🚪 Logout</button>
     </div>
   </header>
 
@@ -98,14 +97,17 @@
   </div>
 
   <main>
-    <!-- Quick Dataset Switcher Strip -->
+    <!-- Quick Dataset Switcher Strip (Synced with Simulator, Playground & Challenge Filter) -->
     <div class="card card-accent" style="--ac:#6c4ef2">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
         <div>
           <h3 style="margin:0">📊 Active Reference Tables</h3>
-          <span class="m">Switch dataset to inspect rows &amp; columns while practicing</span>
+          <span class="m" id="ds-sync-status">Switching dataset updates the Flow Simulator, Playground demos, and table filters below!</span>
         </div>
-        <div class="filter-pills" id="top-ds-pills" style="margin:0"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <div class="filter-pills" id="top-ds-pills" style="margin:0"></div>
+          <button class="btn sm" id="ds-filter-toggle" title="Toggle filtering Write/Output/CBSE challenges to the selected table">🎯 Focus: All Tables</button>
+        </div>
       </div>
       <div class="sc" id="tabs" style="margin-top:10px"></div>
     </div>
@@ -113,13 +115,17 @@
     <!-- TAB 1: VISUAL STUDIO (FLOW ANIMATOR + PICTURIZED CONCEPTS + FLASHCARDS) -->
     <section id="t-mem" class="tab-sec on">
       <div class="card card-accent" style="--ac:#e63973">
-        <h2>🎬 Interactive SQL Flow Simulator — Watch Clauses Execute!</h2>
+        <h2>🎬 Interactive SQL Flow Simulator — Watch Clauses &amp; Buckets Execute!</h2>
         <p class="m">
           <b>Write Order:</b> <code>SELECT ➜ FROM ➜ WHERE ➜ GROUP BY ➜ HAVING ➜ ORDER BY</code>
           (<b>S</b>mart <b>F</b>rogs <b>W</b>ear <b>G</b>reen <b>H</b>ats <b>O</b>ften 🐸🎩)<br>
           <b>Execution Order (Click steps below!):</b> MySQL actually runs <code>FROM ➜ WHERE ➜ GROUP BY ➜ HAVING ➜ SELECT ➜ ORDER BY</code>!
         </p>
         <div class="filter-pills" id="flow-presets"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0">
+          <input type="text" id="flow-custom-sql" placeholder="Edit or write any SELECT query to trace its rows &amp; buckets…" style="flex:1 1 280px">
+          <button class="btn ok sm" id="btn-flow-run" style="margin:0">▶ Trace Query</button>
+        </div>
         <div class="q" id="flow-sql"></div>
         <div class="pipe" id="pipe"></div>
         <div class="flow-box" id="flow-stage"></div>
@@ -176,9 +182,7 @@
         <textarea class="sql-editor" id="sandbox-sql" rows="3" placeholder="e.g., SELECT Dept, COUNT(*), AVG(Salary) FROM EMP GROUP BY Dept;"></textarea>
         <div style="margin-top:6px">
           <button class="btn ok" id="sandbox-run">▶ Run SQL</button>
-          <button class="btn g sm" data-sb="SELECT * FROM EMP NATURAL JOIN DEPT;">Demo: Natural Join</button>
-          <button class="btn g sm" data-sb="SELECT Dept, SUM(Salary) FROM TEACHER GROUP BY Dept HAVING COUNT(*) > 2;">Demo: Group + Having</button>
-          <button class="btn g sm" data-sb="DESC TEACHER;">Demo: DESC Table</button>
+          <span id="sandbox-demos"></span>
         </div>
         <div id="sandbox-out" class="live-out" style="display:none"></div>
       </div>

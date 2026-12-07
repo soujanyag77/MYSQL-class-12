@@ -12,4 +12,4 @@ An interactive, picturized, gamified MySQL learning & CBSE Board exam practice w
 - **Mistake Vault & Cheatsheet**: Auto-tracks mistakes locally (`localStorage`) for targeted revision.
 - **Student & Teacher Login**:
   - **Student Login** tracks individual XP, board marks, solved tasks, and every question attempt under their Roll No (with 1-click Progress Code export).
-  - **Teacher Login** (default passcode `CBSE083`, changeable in dashboard) unlocks the **Teacher Dashboard** with class KPIs, hardest-first question difficulty analysis, per-student attempt inspection, CSV export, optional live Firebase RTDB classroom sync (`?db=...`), and **Reset All Progress**.
+  - **Teacher Login** (passcode-protected, changeable in dashboard) unlocks the **Teacher Dashboard** with class KPIs, hardest-first question difficulty analysis, per-student attempt inspection, CSV export, optional live Firebase RTDB classroom sync (`?db=...`), and **Reset All Progress**.

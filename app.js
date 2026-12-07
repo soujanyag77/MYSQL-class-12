@@ -45,7 +45,7 @@
 
   const DEFAULT_ROSTER = () => ({
     teacherName: 'Teacher',
-    teacherPass: 'CBSE083',
+    teacherPass: 'CS083',
     fbUrl: '',
     students: {}     // keyed by roll.trim().toLowerCase()
   });
@@ -76,7 +76,9 @@
     try {
       const raw = localStorage.getItem(ROSTER_KEY);
       if (!raw) return DEFAULT_ROSTER();
-      return Object.assign(DEFAULT_ROSTER(), JSON.parse(raw));
+      const parsed = Object.assign(DEFAULT_ROSTER(), JSON.parse(raw));
+      if (parsed.teacherPass === 'CBSE083') parsed.teacherPass = 'CS083';
+      return parsed;
     } catch {
       return DEFAULT_ROSTER();
     }
@@ -306,13 +308,36 @@
 
   /* -------- Dataset Switcher & Modal Drawer -------- */
   const DS_GROUPS = [
-    { label: '👩‍💼 EMP + DEPT', names: ['EMP', 'DEPT'] },
-    { label: '🛒 ITEM', names: ['ITEM'] },
-    { label: '👩‍🏫 TEACHER + POST', names: ['TEACHER', 'POST'] },
-    { label: '👗 GARMENT + FABRIC', names: ['GARMENT', 'FABRIC'] },
-    { label: '🚆 TRAIN + BOOKING', names: ['TRAIN', 'BOOKING'] }
+    { label: '👩‍💼 EMP + DEPT', names: ['EMP', 'DEPT'], demos: ['SELECT * FROM EMP NATURAL JOIN DEPT;', 'SELECT Dept, AVG(Salary) FROM EMP GROUP BY Dept HAVING COUNT(*) > 1;', 'DESC EMP;'] },
+    { label: '🛒 ITEM', names: ['ITEM'], demos: ['SELECT Iname, Price * Qty AS Value FROM ITEM WHERE Price > 20;', 'UPDATE ITEM SET Price = Price + 5 WHERE Qty > 100;', 'DESC ITEM;'] },
+    { label: '👩‍🏫 TEACHER + POST', names: ['TEACHER', 'POST'], demos: ['SELECT Dept, COUNT(*), AVG(Salary) FROM TEACHER GROUP BY Dept;', 'SELECT TName, Place FROM TEACHER NATURAL JOIN POST;', 'DESC TEACHER;'] },
+    { label: '👗 GARMENT + FABRIC', names: ['GARMENT', 'FABRIC'], demos: ['SELECT TYPE, AVG(PRICE) FROM GARMENT NATURAL JOIN FABRIC GROUP BY TYPE;', "SELECT GNAME, PRICE FROM GARMENT WHERE SIZE IN ('M','L');", 'DESC GARMENT;'] },
+    { label: '🚆 TRAIN + BOOKING', names: ['TRAIN', 'BOOKING'], demos: ['SELECT PName, TName, Seats FROM TRAIN NATURAL JOIN BOOKING;', 'SELECT TNo, SUM(Seats) FROM BOOKING GROUP BY TNo HAVING SUM(Seats) >= 3;', 'DESC BOOKING;'] }
   ];
   let activeDS = 0;
+  let dsFilterActive = false;
+
+  function matchesActiveDataset(tableNamesList) {
+    if (!dsFilterActive) return true;
+    const activeNames = DS_GROUPS[activeDS].names;
+    return tableNamesList.some(n => activeNames.includes(n));
+  }
+
+  function renderSandboxDemos() {
+    const box = $('#sandbox-demos');
+    if (!box) return;
+    const grp = DS_GROUPS[activeDS];
+    box.innerHTML = grp.demos.map((q, idx) =>
+      `<button type="button" class="btn g sm" data-sb="${esc(q)}">Demo ${idx + 1} (${esc(grp.names[0])})</button>`
+    ).join('');
+    $$('#sandbox-demos [data-sb]').forEach(b => b.onclick = () => {
+      $('#sandbox-sql').value = b.dataset.sb;
+      $('#sandbox-run').click();
+    });
+    if ($('#sandbox-sql')) {
+      $('#sandbox-sql').placeholder = `Try SQL on ${grp.names.join(' / ')}: e.g., ${grp.demos[0]}`;
+    }
+  }
 
   function renderDatasets() {
     $('#top-ds-pills').innerHTML = DS_GROUPS.map((g, i) =>
@@ -328,14 +353,52 @@
     $('#drawer-content').innerHTML = DS_GROUPS[activeDS].names
       .map(n => renderTableHTML(D.TABLES[n]))
       .join('');
+
+    const grp = DS_GROUPS[activeDS];
+    if ($('#ds-filter-toggle')) {
+      $('#ds-filter-toggle').textContent = dsFilterActive
+        ? `🎯 Focus: ${grp.names.join('+')} Only (Click for All)`
+        : `🎯 Focus: All Tables`;
+      $('#ds-filter-toggle').className = dsFilterActive ? 'btn ok sm' : 'btn sm';
+    }
+    if ($('#ds-sync-status')) {
+      $('#ds-sync-status').textContent = dsFilterActive
+        ? `Showing ${grp.names.join(' & ')} in Flow Simulator, Sandbox & Challenges. Click "Focus" to show all tables.`
+        : `Active: ${grp.names.join(' & ')} (Flow Simulator & Sandbox synced! Click "Focus" to filter challenges too.)`;
+    }
+    renderSandboxDemos();
+  }
+
+  function selectDataset(idx) {
+    activeDS = idx;
+    const presetIdx = D.FLOW_PRESETS.findIndex(p => p.ds === activeDS);
+    if (presetIdx !== -1) curPreset = presetIdx;
+    flowCustomSQL = '';
+    curFlowStep = 0;
+    renderDatasets();
+    renderFlow();
+    if (dsFilterActive) {
+      renderWriteArena();
+      renderOutputLab();
+      renderCBSEVault();
+    }
   }
 
   $('#top-ds-pills').onclick = e => {
-    if (e.target.dataset.ds != null) { activeDS = +e.target.dataset.ds; renderDatasets(); }
+    if (e.target.dataset.ds != null) selectDataset(+e.target.dataset.ds);
   };
   $('#drawer-tabs').onclick = e => {
-    if (e.target.dataset.ds != null) { activeDS = +e.target.dataset.ds; renderDatasets(); }
+    if (e.target.dataset.ds != null) selectDataset(+e.target.dataset.ds);
   };
+  if ($('#ds-filter-toggle')) {
+    $('#ds-filter-toggle').onclick = () => {
+      dsFilterActive = !dsFilterActive;
+      renderDatasets();
+      renderWriteArena();
+      renderOutputLab();
+      renderCBSEVault();
+    };
+  }
   $('#btn-tables').onclick = () => $('#tbl-drawer').classList.add('on');
   $('#close-drawer').onclick = () => $('#tbl-drawer').classList.remove('on');
   $('#tbl-drawer').onclick = e => { if (e.target.id === 'tbl-drawer') $('#tbl-drawer').classList.remove('on'); };
@@ -354,21 +417,44 @@
   const EXEC_STEPS = [
     { key: 'FROM', emo: '📦', label: '1. FROM', sub: 'Load rows', color: '#0ca678' },
     { key: 'WHERE', emo: '🔍', label: '2. WHERE', sub: 'Filter rows', color: '#f59f00' },
-    { key: 'GROUP', emo: '🧺', label: '3. GROUP BY', sub: 'Make buckets', color: '#7048e8' },
+    { key: 'GROUP', emo: '🧺', label: '3. GROUP BY', sub: 'See buckets', color: '#7048e8' },
     { key: 'HAVING', emo: '🚦', label: '4. HAVING', sub: 'Filter buckets', color: '#1c7ed6' },
     { key: 'SELECT', emo: '🎯', label: '5. SELECT', sub: 'Pick columns', color: '#e63973' },
     { key: 'ORDER', emo: '🔢', label: '6. ORDER BY', sub: 'Sort final', color: '#f76707' }
   ];
   let curPreset = 0;
   let curFlowStep = 0;
+  let flowCustomSQL = '';
+
+  function renderBucketContents(groups, fields, showPassBadge) {
+    return `<div class="bucket-grid">${groups.map(g => {
+      const title = g.key ? `Bucket: ${g.key}` : 'Single Aggregate Bucket (All Rows)';
+      const badge = showPassBadge ? (g.passed ? '✅ PASSED' : '❌ DROPPED') : '🧺';
+      const rowsHtml = g.rows && g.rows.length
+        ? `<table class="sql-tbl"><tr>${fields.map(f => `<th>${esc(f)}</th>`).join('')}</tr>${
+            g.rows.map(r => `<tr>${r.map(v => v === null ? `<td class="null-cell">NULL</td>` : `<td>${esc(v)}</td>`).join('')}</tr>`).join('')
+          }</table>`
+        : '<div class="m">0 rows in bucket</div>';
+      return `<div class="bucket-card${showPassBadge && !g.passed ? ' dropped' : ''}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <b>${badge} ${esc(title)}</b>
+          <span class="tag">${g.count} row${g.count === 1 ? '' : 's'}</span>
+        </div>
+        ${rowsHtml}
+      </div>`;
+    }).join('')}</div>`;
+  }
 
   function renderFlow() {
     $('#flow-presets').innerHTML = D.FLOW_PRESETS.map((p, i) =>
-      `<button class="fpill${i === curPreset ? ' on' : ''}" data-fp="${i}">${p.label}</button>`
+      `<button class="fpill${!flowCustomSQL && i === curPreset ? ' on' : ''}" data-fp="${i}">${p.label}</button>`
     ).join('');
 
-    const sqlStr = D.FLOW_PRESETS[curPreset].sql;
+    const sqlStr = flowCustomSQL || D.FLOW_PRESETS[curPreset].sql;
     $('#flow-sql').innerHTML = hl(sqlStr);
+    if ($('#flow-custom-sql') && document.activeElement !== $('#flow-custom-sql')) {
+      $('#flow-custom-sql').value = sqlStr;
+    }
 
     $('#pipe').innerHTML = EXEC_STEPS.map((st, idx) =>
       `<div class="chip${idx === curFlowStep ? ' active-step' : ''}" data-fs="${idx}" style="background:${st.color}">
@@ -376,36 +462,68 @@
       </div>`
     ).join('<b class="arr">➜</b>');
 
-    const res = SQL.runSQL(sqlStr, D.TABLES);
-    const tr = res.trace;
     const stage = $('#flow-stage');
+    let res;
+    try {
+      res = SQL.runSQL(sqlStr, D.TABLES);
+      if (res.kind !== 'SELECT') throw new Error('Flow Simulator traces SELECT queries (use Playground for DML/DDL).');
+    } catch (err) {
+      stage.innerHTML = `<span style="color:var(--bad);font-weight:700">⚠️ ${esc(err.message)}</span>`;
+      return;
+    }
+
+    const tr = res.trace;
     const stepKey = EXEC_STEPS[curFlowStep].key;
 
     if (stepKey === 'FROM') {
-      stage.innerHTML = `<b>Step 1 — FROM:</b> Loaded <b>${tr.fromCount}</b> rows ${tr.joinType ? `(${tr.joinType} join)` : ''}.<br>` +
-        tr.fromRows.slice(0, 12).map(r => `<span class="flow-row">${esc(r.map(v => v === null ? 'NULL' : v).join(' | '))}</span>`).join('') +
-        (tr.fromRows.length > 12 ? `<div class="m">…and ${tr.fromRows.length - 12} more Cartesian pairs</div>` : '');
+      stage.innerHTML = `<b>Step 1 — FROM:</b> Loaded <b>${tr.fromCount}</b> rows ${tr.joinType ? `(${tr.joinType} join)` : ''}.` +
+        `<div class="sc" style="margin-top:6px">${renderTableHTML({ name: 'FROM Working Table', columns: tr.fields, rows: tr.fromRows.slice(0, 14) })}</div>` +
+        (tr.fromRows.length > 14 ? `<div class="m">…showing first 14 of ${tr.fromRows.length} Cartesian pairs</div>` : '');
     } else if (stepKey === 'WHERE') {
       const kept = tr.whereMask.filter(Boolean).length;
       stage.innerHTML = `<b>Step 2 — WHERE:</b> Tested each row individually. <b>${kept}</b> passed (green), <b>${tr.fromCount - kept}</b> rejected (red).<br>` +
-        tr.fromRows.slice(0, 12).map((r, i) =>
+        tr.fromRows.slice(0, 14).map((r, i) =>
           `<span class="flow-row${tr.whereMask[i] ? '' : ' out'}">${esc(r.map(v => v === null ? 'NULL' : v).join(' | '))}</span>`
         ).join('');
     } else if (stepKey === 'GROUP') {
-      stage.innerHTML = `<b>Step 3 — GROUP BY:</b> Grouped surviving ${tr.afterWhereCount} rows into <b>${tr.groups.length}</b> bucket(s):<br>` +
-        tr.groups.map(g => `<div class="bucket-card"><b>🧺 ${esc(g.key || 'All Rows')}</b><div class="m">${g.count} row(s)</div></div>`).join('');
+      const grpDesc = tr.hasGroupBy
+        ? `Grouped <b>${tr.afterWhereCount}</b> surviving rows by <code>${esc(tr.groupByLabel)}</code> into <b>${tr.groups.length}</b> bucket(s):`
+        : `No <code>GROUP BY</code> clause — showing row bucket(s) from the ${tr.afterWhereCount} surviving row(s):`;
+      stage.innerHTML = `<b>Step 3 — GROUP BY:</b> ${grpDesc}` + renderBucketContents(tr.groups, tr.fields, false);
     } else if (stepKey === 'HAVING') {
       const pass = tr.groups.filter(g => g.passed).length;
-      stage.innerHTML = `<b>Step 4 — HAVING:</b> Checked bucket-level condition. <b>${pass}</b> bucket(s) survived:<br>` +
-        tr.groups.map(g => `<div class="bucket-card${g.passed ? '' : ' dropped'}"><b>${g.passed ? '✅' : '❌'} ${esc(g.key || 'All')}</b><div class="m">${g.count} row(s)</div></div>`).join('');
-    } else if (stepKey === 'SELECT' || stepKey === 'ORDER') {
-      stage.innerHTML = `<b>Step ${stepKey === 'SELECT' ? '5 — SELECT' : '6 — ORDER BY'}:</b> Final projected &amp; sorted output (${res.rows.length} rows, Degree ${res.columns.length}):<div class="sc" style="margin-top:6px">${renderTableHTML({ name: 'Result', columns: res.columns, rows: res.rows })}</div>`;
+      stage.innerHTML = `<b>Step 4 — HAVING:</b> Checked bucket-level condition. <b>${pass}</b> of <b>${tr.groups.length}</b> bucket(s) survived:` +
+        renderBucketContents(tr.groups, tr.fields, true);
+    } else if (stepKey === 'SELECT') {
+      const rows = tr.projectedRows || res.rows;
+      stage.innerHTML = `<b>Step 5 — SELECT:</b> Picked &amp; computed output columns (before sorting; ${rows.length} rows, Degree ${res.columns.length}):` +
+        `<div class="sc" style="margin-top:6px">${renderTableHTML({ name: 'Projected Result', columns: res.columns, rows })}</div>`;
+    } else if (stepKey === 'ORDER') {
+      stage.innerHTML = `<b>Step 6 — ORDER BY:</b> Final sorted output (${res.rows.length} rows, Degree ${res.columns.length}):` +
+        `<div class="sc" style="margin-top:6px">${renderTableHTML({ name: 'Final Sorted Output', columns: res.columns, rows: res.rows })}</div>`;
     }
   }
 
   $('#flow-presets').onclick = e => {
-    if (e.target.dataset.fp != null) { curPreset = +e.target.dataset.fp; curFlowStep = 0; renderFlow(); }
+    if (e.target.dataset.fp != null) {
+      curPreset = +e.target.dataset.fp;
+      flowCustomSQL = '';
+      curFlowStep = 0;
+      const ds = D.FLOW_PRESETS[curPreset].ds;
+      if (ds != null && ds !== activeDS) { activeDS = ds; renderDatasets(); }
+      renderFlow();
+    }
   };
+  if ($('#btn-flow-run')) {
+    $('#btn-flow-run').onclick = () => {
+      flowCustomSQL = ($('#flow-custom-sql').value || '').trim();
+      curFlowStep = 2; // jump straight to buckets/execution view!
+      renderFlow();
+    };
+  }
+  if ($('#flow-custom-sql')) {
+    $('#flow-custom-sql').onkeydown = e => { if (e.key === 'Enter') $('#btn-flow-run').click(); };
+  }
   $('#pipe').onclick = e => {
     const ch = e.target.closest('.chip[data-fs]');
     if (ch) { curFlowStep = +ch.dataset.fs; renderFlow(); }
@@ -653,7 +771,10 @@
   }
 
   function renderWriteArena() {
-    $('#write-arena').innerHTML = D.WRITE_ARENA.map((w, i) => {
+    const items = D.WRITE_ARENA
+      .map((w, i) => ({ w, i }))
+      .filter(({ w }) => w.tables.length === 0 || matchesActiveDataset(w.tables));
+    $('#write-arena').innerHTML = items.map(({ w, i }) => {
       const solved = Boolean(state.done['w' + i]);
       const tblPreview = w.tables.length ? `<div class="sc" style="margin:6px 0">${w.tables.map(t => renderTableHTML(D.TABLES[t])).join('')}</div>` : '';
       return `<div class="card" id="W${i}" style="border-left:6px solid ${COLORS[i % COLORS.length]}">
@@ -741,15 +862,15 @@
         playTone('lose');
       }
     };
-    $$('[data-sb]').forEach(b => b.onclick = () => {
-      $('#sandbox-sql').value = b.dataset.sb;
-      $('#sandbox-run').click();
-    });
+    renderSandboxDemos();
   }
 
   /* -------- TAB 5: Output Oracle -------- */
   function renderOutputLab() {
-    $('#gue').innerHTML = D.OUTPUT_LAB.map((g, i) => {
+    const items = D.OUTPUT_LAB
+      .map((g, i) => ({ g, i }))
+      .filter(({ g }) => matchesActiveDataset(g.table.split('+').map(s => s.trim())));
+    $('#gue').innerHTML = items.map(({ g, i }) => {
       const solved = Boolean(state.done['g' + i]);
       return `<div class="card" id="G${i}" style="border-left:6px solid ${COLORS[i % COLORS.length]}">
         <span class="tag">Table: ${esc(g.table)}</span> <b>Q${i + 1}</b> ${solved ? '✅' : ''}
@@ -808,6 +929,12 @@
 
     $('#cbs').innerHTML = D.CBSE_VAULT.map((c, i) => {
       if (!matchesFilter(c)) return '';
+      if (dsFilterActive) {
+        const activeNames = DS_GROUPS[activeDS].names;
+        const txt = c.cat + ' ' + c.q;
+        const mentionsAnyKnown = ['EMP', 'DEPT', 'ITEM', 'TEACHER', 'POST', 'GARMENT', 'FABRIC', 'TRAIN', 'BOOKING'].some(t => txt.includes(t));
+        if (mentionsAnyKnown && !activeNames.some(t => txt.includes(t))) return '';
+      }
       const solved = Boolean(state.done['c' + i]);
       return `<div class="card" id="C${i}" style="border-left:6px solid ${COLORS[i % COLORS.length]}">
         <span class="tag">${c.marks} Mark${c.marks > 1 ? 's' : ''}</span> <span class="m">${esc(c.cat)}</span> ${solved ? '✅' : ''}
@@ -1375,7 +1502,7 @@
       const tn = ($('#tname').value || '').trim() || 'Teacher';
       const tp = ($('#tpass').value || '').trim();
       if (tp !== roster.teacherPass) {
-        $('#gerr').textContent = 'Incorrect teacher passcode (default is CBSE083).';
+        $('#gerr').textContent = 'Incorrect teacher passcode.';
         return;
       }
       roster.teacherName = tn;
@@ -1385,6 +1512,7 @@
       state.roll = 'TEACHER';
       try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
       $('#gate').style.display = 'none';
+      if (document.body.classList) document.body.classList.remove('portal-locked');
       updateHUD();
       pullCloudStudents().then(renderTeacherDashboard);
       renderTeacherDashboard();
@@ -1412,6 +1540,7 @@
     });
     saveState();
     $('#gate').style.display = 'none';
+    if (document.body.classList) document.body.classList.remove('portal-locked');
     renderAllArenas();
     switchTab('mem');
     say(existing ? `Welcome back ${n}! Resuming your ${state.xp} XP mission 🚀` : `Welcome ${n}! Let's conquer Class 12 SQL! 🚀`);
@@ -1435,10 +1564,11 @@
   };
 
   function openLoginModal() {
-    $('#gname').value = state.role === 'student' ? (state.name || '') : '';
-    $('#groll').value = state.role === 'student' ? (state.roll || '') : '';
+    $('#gname').value = '';
+    $('#groll').value = '';
     $('#tpass').value = '';
-    setLoginRole(state.role || 'student');
+    setLoginRole('student');
+    if (document.body.classList) document.body.classList.add('portal-locked');
     $('#gate').style.display = 'flex';
   }
   $('#btn-auth').onclick = openLoginModal;
@@ -1446,16 +1576,10 @@
 
   /* -------- Boot -------- */
   document.documentElement.setAttribute('data-theme', state.theme || 'light');
-  if (state.name && (state.roll || state.role === 'teacher')) {
-    $('#gate').style.display = 'none';
-  }
+  if (document.body.classList) document.body.classList.add('portal-locked');
+  $('#gate').style.display = 'flex';
   renderDatasets();
   renderFlow();
   renderPostersAndCards();
   renderAllArenas();
-  if (state.role === 'teacher') {
-    pullCloudStudents().then(renderTeacherDashboard);
-    renderTeacherDashboard();
-    switchTab('tea');
-  }
 })();
