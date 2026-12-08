@@ -53,10 +53,12 @@
   let state = loadState();
   let roster = loadRoster();
 
+  const FB_URL_RE = /^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)\/?$/i;
+
   // Auto-detect ?db=... classroom sync URL if teacher shared one
   try {
     const urlDb = new URLSearchParams(window.location.search).get('db');
-    if (urlDb && /^https:\/\/.+\.firebaseio\.com\/?$/i.test(urlDb.trim())) {
+    if (urlDb && FB_URL_RE.test(urlDb.trim())) {
       roster.fbUrl = urlDb.trim().replace(/\/+$/, '');
       saveRoster();
     }
@@ -1444,8 +1446,8 @@
   /* Teacher: Cloud Sync Settings & Passcode */
   $('#btn-tea-fb-save').onclick = async () => {
     const url = ($('#tea-fb-url').value || '').trim().replace(/\/+$/, '');
-    if (url && !/^https:\/\/.+\.firebaseio\.com$/i.test(url)) {
-      $('#tea-fb-msg').textContent = '❌ Enter a valid https://...firebaseio.com URL (or leave empty for offline).';
+    if (url && !FB_URL_RE.test(url)) {
+      $('#tea-fb-msg').textContent = '❌ Enter a valid https://...firebaseio.com or ...firebasedatabase.app URL (or leave empty for offline).';
       return;
     }
     roster.fbUrl = url;
